@@ -1,0 +1,24 @@
+name: Build unsigned iOS IPA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Run offline core unit tests
+        run: swift test
+      - name: Compile and package (unsigned)
+        run: bash scripts/build-unsigned.sh
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DNSFilter-unsigned-IPA
+          path: dist/DNSFilter-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadIdentifier</key>
+	<string>vn.personal.dnsfilter.profile</string>
+	<key>PayloadUUID</key>
+	<string>569A5630-60D3-44FC-B83C-CD5F8569A372</string>
+	<key>PayloadDisplayName</key>
+	<string>AdGuard DNS Filter</string>
+	<key>PayloadDescription</key>
+	<string>DNS-over-HTTPS dùng AdGuard DNS để lọc quảng cáo và tracking. Hồ sơ có thể gỡ trong Cài đặt.</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadIdentifier</key>
+			<string>vn.personal.dnsfilter.profile.dns</string>
+			<key>PayloadDisplayName</key>
+			<string>AdGuard DNS</string>
+			<key>PayloadUUID</key>
+			<string>0EFFB233-0D6D-4F27-9755-CB7D582F7AC0</string>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://dns.adguard-dns.com/dns-query</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>94.140.14.14</string>
+					<string>94.140.15.15</string>
+					<string>2a10:50c0::ad1:ff</string>
+					<string>2a10:50c0::ad2:ff</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>
