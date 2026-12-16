@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Only custom keys live here; Xcode merges them with the generated Info.plist. -->
+    <key>LocalFilterAppGroup</key>
+    <string>$(APP_GROUP_ID)</string>
+    <key>LocalFilterProviderBundleIdentifier</key>
+    <string>$(LOCAL_DNS_BUNDLE_IDENTIFIER)</string>
+</dict>
+</plist>
