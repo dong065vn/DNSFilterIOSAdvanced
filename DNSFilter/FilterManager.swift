@@ -53,11 +53,9 @@ final class FilterManager: ObservableObject {
 
     // MARK: - New Properties for Enhanced Features
     @Published private(set) var protectionLevel: ProtectionLevel = .standard
-    @Published private(set) var blockedAdsToday: Int = 0
-    @Published private(set) var blockedDomainsCount: Int = 0
-    @Published private(set) var builtInRulesCount: Int = 0
-    @Published private(set) var requestsToday: Int = 0
-    @Published private(set) var blockPercentage: Double = 0.0
+    @Published private(set) var stats: ServerStats?
+    @Published private(set) var statsError: String?
+    @Published private(set) var statsBusy = false
 
     private var client: AGHClient?
     private var autoLoadedAccount: String?
@@ -157,6 +155,8 @@ final class FilterManager: ObservableObject {
         client = nil
         connectedURL = nil
         snapshot = nil
+        stats = nil
+        statsError = nil
         lastSync = nil
         stale = false
         checkResult = nil
@@ -181,15 +181,34 @@ final class FilterManager: ObservableObject {
         message = "Mức độ bảo vệ đã thay đổi thành: \(level.name)"
     }
 
-    func updateProtectionStatus() {
-        guard let snapshot = snapshot else { return }
-        builtInRulesCount = Int(snapshot.approximateRuleCount)
+    func loadStats() async {
+        guard let client = client, let server = connectedURL, !statsBusy else { return }
+        statsBusy = true
+        defer { statsBusy = false }
+        do {
+            let value = try await client.stats()
+            guard connectedURL == server else { return } // Disconnected or switched meanwhile.
+            stats = value
+            statsError = nil
+        } catch {
+            guard connectedURL == server, !Task.isCancelled else { return }
+            statsError = error.localizedDescription // Keep the last real numbers, if any.
+        }
+    }
 
-        // Calculate estimated stats (simulated for demo)
-        requestsToday = Int.random(in: 500...2000)
-        blockedAdsToday = Int.random(in: 100...500)
-        blockPercentage = Double(blockedAdsToday) / Double(requestsToday) * 100
-        blockedDomainsCount = snapshot.items.count
+    // All rules are validated against fresh server state and written in one request.
+    func addRules(_ items: [String]) async {
+        await withMutation { api, state in
+            guard let rules = state.userRules else { throw FilterError.customRulesUnavailable }
+            var new = rules
+            for item in items {
+                guard let parsed = DomainRule.parse(item) else { throw FilterError.invalidDomain }
+                new = try DomainRule.adding(new, domain: parsed.domain, allow: parsed.allow)
+            }
+            if new == rules { return "Các quy tắc này đã có trên máy chủ." }
+            try await api.setRules(new)
+            return "Đã thêm \(new.count - rules.count) quy tắc vào AdGuard Home."
+        }
     }
 
     private func accept(_ value: FilterStatus) {
@@ -511,6 +530,7 @@ struct FilterManagerView: View {
 private enum RuleConfirmation {
     case add(String, Bool)
     case remove(String)
+    case quick(QuickRule)
 }
 
 @MainActor
@@ -539,14 +559,7 @@ struct RuleManagerView: View {
                 Section {
                     VStack(spacing: 12) {
                         ForEach(availableQuickRules.prefix(3), id: \.id) { rule in
-                            Button(action: {
-                                // Add quick rule
-                                for r in rule.rules {
-                                    domain = r
-                                    allow = !r.hasPrefix("@@")
-                                    pending = .add(domain, allow)
-                                }
-                            }) {
+                            Button(action: { pending = .quick(rule) }) {
                                 HStack {
                                     Image(systemName: rule.icon)
                                         .foregroundColor(.blue)
@@ -572,6 +585,9 @@ struct RuleManagerView: View {
                                 .background(Color(.systemGray6))
                                 .cornerRadius(6)
                             }
+                            // Without this, one tap on the shared List row fires every button.
+                            .buttonStyle(.borderless)
+                            .disabled(model.busy || model.stale || model.snapshot?.userRules == nil)
                         }
                     }
                 } header: { Text("Quy tắc Nhanh") } footer: {
@@ -658,12 +674,17 @@ struct RuleManagerView: View {
                 Button("Gỡ quy tắc", role: .destructive) {
                     Task { await model.deleteDomain(rule) }
                 }
+            case .quick(let rule):
+                Button("Thêm \(rule.rules.count) quy tắc") {
+                    Task { await model.addRules(rule.rules) }
+                }
             }
             Button("Hủy", role: .cancel) {}
         } message: { action in
             switch action {
             case .add(let domain, _): Text(domain + " · Thay đổi có thể ảnh hưởng các thiết bị khác dùng máy chủ.")
             case .remove(let rule): Text(rule)
+            case .quick(let rule): Text(rule.rules.joined(separator: "\n") + "\nÁp dụng cho mọi thiết bị dùng máy chủ.")
             }
         }
     }

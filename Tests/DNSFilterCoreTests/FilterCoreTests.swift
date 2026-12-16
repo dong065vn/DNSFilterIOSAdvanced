@@ -125,6 +125,28 @@ final class FilterCoreTests: XCTestCase {
         XCTAssertEqual(try json(7)["interval"] as? Int, 24)
     }
 
+    func testSigningInfoReadsProfileAndOrdersAppGroups() {
+        let profile = Data("\u{1}junk<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>Entitlements</key><dict><key>com.apple.security.application-groups</key><array><string>group.a.TEAM</string></array></dict></dict></plist>junk".utf8)
+        XCTAssertEqual(SigningInfo.entitlements(inProfile: profile)?[SigningInfo.appGroupKey] as? [String], ["group.a.TEAM"])
+        XCTAssertNil(SigningInfo.entitlements(inProfile: Data("none".utf8)))
+        XCTAssertEqual(SigningInfo.appGroupCandidates(preferred: nil, configured: "group.a", declared: ["group.0", "group.a.TEAM", "group.a"]),
+                       ["group.a", "group.a.TEAM", "group.0"])
+    }
+
+    func testServerStatsUsesReportedNumbersOnly() async throws {
+        let body = Data(#"{"time_units":"hours","num_dns_queries":200,"num_blocked_filtering":50,"avg_processing_time":0.012,"dns_queries":[120,80],"blocked_filtering":[30,20],"top_blocked_domains":[{"ads.example.com":40},{"=bad.example":10}]}"#.utf8)
+        let mock = MockTransport { _ in (body, 200, ["Content-Type":"application/json"]) }
+        let api = try AGHClient(root: URL(string: "https://dns.example.com")!, username: "u", password: "p", transport: mock)
+        let stats = try await api.stats()
+        XCTAssertEqual(mock.requests.first?.url?.path, "/control/stats")
+        XCTAssertEqual(stats.totalQueries, 200)
+        XCTAssertEqual(stats.blockRate, 0.25)
+        XCTAssertEqual(stats.blockedBySafeBrowsing, 0)
+        XCTAssertEqual(stats.topBlockedDomains.map(\.domain), ["ads.example.com", "=bad.example"])
+        XCTAssertTrue(stats.csv.contains("\"'=bad.example\",10"))
+        XCTAssertThrowsError(try JSONDecoder().decode(ServerStats.self, from: Data("{}".utf8)))
+    }
+
     func testRedirectAndHTTPFailure() async throws {
         for status in [302,401,500] {
             let mock = MockTransport { _ in (Data(), status, nil) }

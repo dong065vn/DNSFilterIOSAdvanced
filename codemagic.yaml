@@ -6,6 +6,8 @@ workflows:
     environment:
       xcode: latest
     scripts:
+      - name: Test DNS filtering core
+        script: swift test
       - name: Build unsigned IPA
         script: bash scripts/build-unsigned.sh
     artifacts:
