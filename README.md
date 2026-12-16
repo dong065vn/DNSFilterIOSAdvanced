@@ -115,6 +115,14 @@ git push -u origin main
 
 IPA đó **chưa được ký**, không cài trực tiếp trên iPhone; phải ký với entitlement DNS Settings và provisioning profile đúng của Apple. Workflow không truy cập secret, chỉ chạy khi được kích hoạt thủ công. Nếu test hoặc build thất bại, xem log; chưa có kết quả compile từ môi trường hiện tại.
 
+### Sửa lỗi compile trong Codemagic
+
+- Target `DNSFilter` đã thêm `Views/ProtectionStatusView.swift` và `Views/StatsView.swift` vào Compile Sources.
+- Giữ một bộ khai báo `ProtectionLevel`, `QuickRule`, `availableQuickRules` trong `ProtectionStatusView.swift`; bỏ bản trùng trong `FilterManager.swift`.
+- `activeFiltersCount` và `totalFiltersCount` lấy trực tiếp từ `snapshot`, không gán vào thuộc tính chỉ đọc.
+- Đã kiểm tra tĩnh cú pháp/cấu trúc project, nguồn của target và các khai báo trên. Chưa xác minh compile hoặc giao diện iOS vì máy hiện tại không có Swift/Xcode/iOS SDK.
+- Push thay đổi rồi chạy lại workflow `unsigned-ipa` trong Codemagic (`bash scripts/build-unsigned.sh`). Build thành công mới tạo `dist/DNSFilter-unsigned.ipa`; file vẫn cần ký trước khi cài.
+
 ## 8. Checklist nghiệm thu trên thiết bị thực tế
 
 - Dùng AdGuard DNS công cộng, lưu, chọn trong Cài đặt; thử Wi-Fi/cellular. Đảm bảo DNS bình thường và có thể gỡ.

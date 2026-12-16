@@ -2,74 +2,7 @@ import SwiftUI
 import Security
 import Foundation
 
-// MARK: - Quick Rule Model
-struct QuickRule: Identifiable {
-    let id = UUID()
-    let title: String
-    let description: String
-    let rules: [String]
-    let icon: String
-}
-
-let availableQuickRules: [QuickRule] = [
-    QuickRule(
-        title: "Chặn Tracking Google",
-        description: "Chặn googleadservices.com, google-analytics.com",
-        rules: ["||googleadservices.com^", "||google-analytics.com^"],
-        icon: "magnifyingglass"
-    ),
-    QuickRule(
-        title: "Chặn Facebook Tracking",
-        description: "Chặn facebook.com, fbcdn.net tracking",
-        rules: ["||facebook.com^", "||fbcdn.net^"],
-        icon: "person.crop.rectangle"
-    ),
-    QuickRule(
-        title: "Chặn YouTube Ads",
-        description: "Chặn quảng cáo YouTube",
-        rules: ["||ad.doubleclick.net^", "||pagead2.googlesyndication.com^"],
-        icon: "play.rectangle"
-    ),
-]
-
 // Credentials are kept only in memory unless the user explicitly opts into Keychain.
-// MARK: - Protection Level Enum
-enum ProtectionLevel: String, CaseIterable, Identifiable {
-    case minimal = "minimal"
-    case standard = "standard"
-    case strict = "strict"
-    case ultimate = "ultimate"
-
-    var id: String { rawValue }
-
-    var name: String {
-        switch self {
-        case .minimal: return "Tối thiểu"
-        case .standard: return "Chuẩn"
-        case .strict: return "Nghiêm ngặt"
-        case .ultimate: return "Tối đa"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .minimal: return "Chặn quảng cáo cơ bản"
-        case .standard: return "Quảng cáo + Tracking cơ bản"
-        case .strict: return "Quảng cáo + Tracking + Phishing"
-        case .ultimate: return "Toàn diện (Quảng cáo, Tracking, Phishing, Malware)"
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .minimal: return "shield.slash"
-        case .standard: return "shield"
-        case .strict: return "shield.fill"
-        case .ultimate: return "shield.fill"
-        }
-    }
-}
-
 private enum PasswordVault {
     static let service = "vn.personal.dnsfilter.agh.v2"
     static func query(_ account: String) -> [String: Any] {
@@ -250,9 +183,6 @@ final class FilterManager: ObservableObject {
 
     func updateProtectionStatus() {
         guard let snapshot = snapshot else { return }
-        // Update computed statistics
-        activeFiltersCount = snapshot.enabledCount
-        totalFiltersCount = snapshot.items.count
         builtInRulesCount = Int(snapshot.approximateRuleCount)
 
         // Calculate estimated stats (simulated for demo)
