@@ -1,4 +1,19 @@
-# DNS Filter for iOS · v2.0
+# DNS Filter for iOS · v2.1
+
+## Mới trong v2.1: bộ lọc cục bộ (thử nghiệm)
+
+Chọn **Cục bộ** hoặc **AdGuard Home** ở đầu các tab Bảo vệ, Bộ lọc, Quy tắc, Thống kê. Native DNS (DoH/DoT) vẫn ở tab DNS. Chế độ Cục bộ không cần máy chủ riêng: một Packet Tunnel extension (`DNSFilterTunnel`) nhận truy vấn DNS của iPhone, lọc trên máy rồi chuyển phần còn lại đến DoH (mặc định `https://1.1.1.1/dns-query`).
+
+- Thêm bộ lọc bằng URL HTTPS (không chuyển hướng) hoặc nhập tập tin `.txt` / `.hosts`; bật/tắt từng danh sách.
+- Cú pháp: tên miền thuần, hosts, `||domain^`, `@@||domain^`. Quy tắc có modifier, wildcard, cosmetic bị bỏ qua và được đếm riêng.
+- Blacklist, whitelist (ưu tiên), loại trùng, tự cập nhật 6/12/24 giờ, cache trên máy.
+- Nhật ký 300 truy vấn gần nhất; tổng truy vấn, số bị chặn, tỷ lệ chặn, số lỗi.
+
+Thống kê ở chế độ AdGuard Home lấy từ `GET /control/stats` của máy chủ (số của mọi thiết bị dùng máy chủ), xuất được CSV.
+
+**Điều kiện chạy:** app và extension phải được ký với `packet-tunnel-provider` và cùng App Group `group.<bundle id>`. Apple ID miễn phí qua Sideloadly/AltStore thường không cấp các quyền này; cần tài khoản Apple Developer trả phí (hoặc cách ký khác cấp đúng quyền). IPA unsigned build được không có nghĩa là VPN sẽ chạy. Apple cũng không khuyến nghị Packet Tunnel cho việc chặn DNS toàn hệ thống.
+
+Các mục bên dưới mô tả phần Native DNS và AdGuard Home; những câu "không lọc offline / không VPN / không tải filter về máy" chỉ áp dụng cho hai chế độ đó.
 
 Project SwiftUI độc lập, giao diện tiếng Việt, iOS/iPadOS 16+, Xcode 16 trở lên. Không phải ứng dụng chính thức của AdGuard.
 

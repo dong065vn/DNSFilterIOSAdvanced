@@ -225,6 +225,76 @@ struct HostCheck: Decodable {
     }
 }
 
+// GET /control/stats. Totals cover the server's own statistics retention period.
+struct ServerStats: Decodable {
+    struct DomainCount: Identifiable, Equatable {
+        let domain: String
+        let count: Int
+        var id: String { domain }
+    }
+
+    let timeUnits: String
+    let totalQueries: Int
+    let blockedByFilters: Int
+    let blockedBySafeBrowsing: Int
+    let blockedByParental: Int
+    let averageProcessingSeconds: Double
+    let queriesSeries: [Int]
+    let blockedSeries: [Int]
+    let topBlockedDomains: [DomainCount]
+
+    enum CodingKeys: String, CodingKey {
+        case timeUnits = "time_units"
+        case totalQueries = "num_dns_queries"
+        case blockedByFilters = "num_blocked_filtering"
+        case blockedBySafeBrowsing = "num_replaced_safebrowsing"
+        case blockedByParental = "num_replaced_parental"
+        case averageProcessingSeconds = "avg_processing_time"
+        case queriesSeries = "dns_queries"
+        case blockedSeries = "blocked_filtering"
+        case topBlockedDomains = "top_blocked_domains"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // The two headline counters are required: never turn a wrong response into zeros.
+        totalQueries = try c.decode(Int.self, forKey: .totalQueries)
+        blockedByFilters = try c.decode(Int.self, forKey: .blockedByFilters)
+        timeUnits = try c.decodeIfPresent(String.self, forKey: .timeUnits) ?? "hours"
+        blockedBySafeBrowsing = try c.decodeIfPresent(Int.self, forKey: .blockedBySafeBrowsing) ?? 0
+        blockedByParental = try c.decodeIfPresent(Int.self, forKey: .blockedByParental) ?? 0
+        averageProcessingSeconds = try c.decodeIfPresent(Double.self, forKey: .averageProcessingSeconds) ?? 0
+        queriesSeries = try c.decodeIfPresent([Int].self, forKey: .queriesSeries) ?? []
+        blockedSeries = try c.decodeIfPresent([Int].self, forKey: .blockedSeries) ?? []
+        let top = try c.decodeIfPresent([[String: Int]].self, forKey: .topBlockedDomains) ?? []
+        topBlockedDomains = top.compactMap { entry in
+            entry.first.map { DomainCount(domain: $0.key, count: $0.value) }
+        }
+    }
+
+    // nil when there is nothing to divide by.
+    var blockRate: Double? {
+        totalQueries > 0 ? Double(blockedByFilters) / Double(totalQueries) : nil
+    }
+
+    var csv: String {
+        var lines = ["metric,value",
+                     "total_queries,\(totalQueries)",
+                     "blocked_by_filters,\(blockedByFilters)",
+                     "blocked_by_safebrowsing,\(blockedBySafeBrowsing)",
+                     "blocked_by_parental,\(blockedByParental)",
+                     "average_processing_ms,\(averageProcessingSeconds * 1000)",
+                     "", "blocked_domain,count"]
+        // Quote domains so a server-supplied value cannot add columns or spreadsheet formulas.
+        lines += topBlockedDomains.map { item in
+            let safe = item.domain.replacingOccurrences(of: "\"", with: "\"\"")
+            let prefix = safe.first.map { "=+-@".contains($0) } == true ? "'" : ""
+            return "\"\(prefix)\(safe)\",\(item.count)"
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
 // Injectable transport makes API tests deterministic without live servers.
 protocol HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
@@ -329,6 +399,11 @@ struct AGHClient {
     func status() async throws -> FilterStatus {
         let data = try await request("filtering/status")
         return try decode(FilterStatus.self, data)
+    }
+
+    func stats() async throws -> ServerStats {
+        let data = try await request("stats")
+        return try decode(ServerStats.self, data)
     }
 
     func setFilteringEnabled(_ enabled: Bool, preservingInterval interval: Int) async throws {

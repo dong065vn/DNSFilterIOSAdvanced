@@ -72,7 +72,7 @@ struct QuickRule: Identifiable {
 let availableQuickRules: [QuickRule] = [
     QuickRule(
         title: "Chặn Tracking Google",
-        description: "Chặn googleadservices.com, google-analytics.com",
+        description: "Gồm cả fonts.googleapis.com nên một số web mất phông chữ",
         rules: [
             "||googleadservices.com^",
             "||google-analytics.com^",
@@ -83,7 +83,7 @@ let availableQuickRules: [QuickRule] = [
     ),
     QuickRule(
         title: "Chặn Facebook Tracking",
-        description: "Chặn facebook.com, fbcdn.net tracking",
+        description: "Chặn hẳn facebook.com, fbcdn.net: Facebook sẽ không dùng được",
         rules: [
             "||facebook.com^",
             "||fbcdn.net^",
@@ -94,7 +94,7 @@ let availableQuickRules: [QuickRule] = [
     ),
     QuickRule(
         title: "Chặn YouTube Ads",
-        description: "Chặn quảng cáo YouTube (DNS level)",
+        description: "Chỉ chặn vài máy chủ quảng cáo; phần lớn quảng cáo trong video vẫn hiện",
         rules: [
             "||ad.doubleclick.net^",
             "||pagead2.googlesyndication.com^",
@@ -105,7 +105,7 @@ let availableQuickRules: [QuickRule] = [
     ),
     QuickRule(
         title: "Chặn Tracking LinkedIn",
-        description: "Chặn linkedin.com, platform.linkedin.com tracking",
+        description: "Chặn hẳn linkedin.com, licdn.com: LinkedIn sẽ không dùng được",
         rules: [
             "||linkedin.com^",
             "||platform.linkedin.com^",
@@ -123,16 +123,6 @@ let availableQuickRules: [QuickRule] = [
         ],
         icon: "cart",
         category: "Quảng cáo"
-    ),
-    QuickRule(
-        title: "Bảo vệ Phishing Toàn cầu",
-        description: "Chặn các trang lừa đảo phổ biến",
-        rules: [
-            "||phishing-domain-example.com^",
-            "||secure-login-verify.com^"
-        ],
-        icon: "exclamationmark.shield",
-        category: "Bảo mật"
     ),
 ]
 
@@ -237,12 +227,6 @@ struct ProtectionStatusView: View {
 
                                 Text(filterName)
                                     .font(.caption)
-
-                                Spacer()
-
-                                Text("Thêm")
-                                    .font(.caption.bold())
-                                    .foregroundColor(.blue)
                             }
                         }
                     }
@@ -330,49 +314,31 @@ struct ProtectionStatusView: View {
 // MARK: - Quick Rules View
 struct QuickRulesView: View {
     @ObservedObject var manager: FilterManager
-    @State private var selectedRules: Set<UUID> = []
+    @State private var pending: QuickRule?
 
     var body: some View {
         List {
+            if !manager.connected {
+                Section { Text("Kết nối AdGuard Home ở tab Bộ lọc để thêm quy tắc.").font(.footnote) }
+            }
             ForEach(availableQuickRules) { rule in
-                QuickRuleRow(
-                    rule: rule,
-                    isSelected: selectedRules.contains(rule.id),
-                    action: {
-                        if selectedRules.contains(rule.id) {
-                            selectedRules.remove(rule.id)
-                        } else {
-                            selectedRules.insert(rule.id)
-                        }
-                    },
-                    addAction: {
-                        addRule(rule)
-                    }
-                )
+                QuickRuleRow(rule: rule) { pending = rule }
+                    .disabled(!manager.connected || manager.busy || manager.stale)
             }
         }
         .navigationTitle("Quy tắc Nhanh")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func addRule(_ rule: QuickRule) {
-        guard manager.connected else {
-            manager.message = "Vui lòng kết nối AdGuard Home trước"
-            return
-        }
-
-        // Add rules to server
-        Task {
-            // Implementation for adding rules
-            manager.message = "Đã thêm \(rule.rules.count) quy tắc"
+        .confirmationDialog("Thêm quy tắc chặn trên máy chủ?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible, presenting: pending) { rule in
+            Button("Thêm \(rule.rules.count) quy tắc") { Task { await manager.addRules(rule.rules) } }
+            Button("Hủy", role: .cancel) {}
+        } message: { rule in
+            Text(rule.rules.joined(separator: "\n") + "\nÁp dụng cho mọi thiết bị dùng máy chủ.")
         }
     }
 }
 
 struct QuickRuleRow: View {
     let rule: QuickRule
-    let isSelected: Bool
-    let action: () -> Void
     let addAction: () -> Void
 
     var body: some View {
@@ -401,6 +367,7 @@ struct QuickRuleRow: View {
                         .background(Color.blue)
                         .cornerRadius(6)
                 }
+                .buttonStyle(.borderless)
             }
 
             if !rule.rules.isEmpty {
